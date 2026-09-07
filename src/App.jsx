@@ -9,6 +9,8 @@ import PseoAgentReview from './pages/PseoAgentReview.jsx';
 import PseoAgentRun from './pages/PseoAgentRun.jsx';
 import PseoAgentConnections from './pages/PseoAgentConnections.jsx';
 import PseoAgentPublishedPages from './pages/PseoAgentPublishedPages.jsx';
+import MissingConfigNotice from './components/MissingConfigNotice.jsx';
+import { isSupabaseConfigured } from './supabaseClient.js';
 
 function RequireAuth({ children }) {
   const { user, loading } = useAuth();
@@ -33,6 +35,7 @@ function RequireAuth({ children }) {
 // nothing generates/publishes until the user finalizes their keyword
 // selection there.
 export default function App() {
+  if (!isSupabaseConfigured) return <MissingConfigNotice />;
   return (
     <BrowserRouter>
       <Routes>
