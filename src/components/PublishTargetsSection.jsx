@@ -47,18 +47,23 @@ function targetSummary(target) {
 
 function ConnectedRow({ target, disconnecting, confirming, onStartDisconnect, onCancelDisconnect, onDisconnect, rowError }) {
   return (
-    <div>
+    <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-3">
       <div className="flex items-center gap-3 flex-wrap">
-        <span className="text-sm text-slate-700 flex-1 min-w-0 truncate">{targetSummary(target)}</span>
+        <span className="flex-1 min-w-0 truncate text-sm font-medium text-slate-800">{targetSummary(target)}</span>
         <ConnectionBadge status={target.status} />
         {!confirming ? (
-          <button type="button" onClick={onStartDisconnect} title="Disconnect" className="text-slate-400 hover:text-red-600 shrink-0">
+          <button
+            type="button"
+            onClick={onStartDisconnect}
+            title="Disconnect"
+            className="shrink-0 rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
+          >
             <Trash2 className="w-4 h-4" />
           </button>
         ) : (
           <span className="flex items-center gap-2 text-xs shrink-0">
             <span className="text-slate-500">Disconnect?</span>
-            <button type="button" onClick={onDisconnect} disabled={disconnecting} className="text-red-600 font-medium hover:underline">
+            <button type="button" onClick={onDisconnect} disabled={disconnecting} className="font-semibold text-red-600 hover:underline">
               {disconnecting ? 'Removing…' : 'Yes'}
             </button>
             <button type="button" onClick={onCancelDisconnect} className="text-slate-500 hover:underline">
@@ -71,6 +76,7 @@ function ConnectedRow({ target, disconnecting, confirming, onStartDisconnect, on
     </div>
   );
 }
+
 
 const EMPTY_SOURCE_FORM = { owner: '', repo: '', branch: '', token: '' };
 
