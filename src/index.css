@@ -1,13 +1,70 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-body {
-  font-family:
-    'Inter',
-    ui-sans-serif,
-    system-ui,
-    sans-serif;
+/* Visual system for the PSEO Agent redesign — presentation only.
+   Tokens live here so surfaces, borders and elevation stay consistent
+   across every page without hardcoding one-off values in components. */
+@layer base {
+  :root {
+    --app-bg: 248 250 252; /* slate-50 */
+    --app-surface: 255 255 255;
+    --app-border: 226 232 240; /* slate-200 */
+    --app-ring: 99 102 241; /* indigo-500 */
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    font-family:
+      'Inter',
+      ui-sans-serif,
+      system-ui,
+      sans-serif;
+    font-feature-settings:
+      'cv02',
+      'cv03',
+      'cv04',
+      'ss01';
+    color: #0f172a;
+    background-color: rgb(var(--app-bg));
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.015em;
+  }
+
+  /* One consistent keyboard-focus treatment everywhere instead of the
+     browser default outline on buttons/links. */
+  :where(a, button, [role='button'], summary):focus-visible {
+    outline: 2px solid rgb(var(--app-ring));
+    outline-offset: 2px;
+    border-radius: 0.5rem;
+  }
+}
+
+@layer utilities {
+  /* Slim, unobtrusive scrollbars for the sidebar and long panels. */
+  .scrollbar-slim {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.4) transparent;
+  }
+  .scrollbar-slim::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .scrollbar-slim::-webkit-scrollbar-thumb {
+    background-color: rgba(148, 163, 184, 0.4);
+    border-radius: 9999px;
+  }
+  .scrollbar-slim::-webkit-scrollbar-track {
+    background: transparent;
+  }
 }

@@ -45,12 +45,12 @@ export default function PseoAgentLayout({ children, showNewLink = true, project 
       />
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-20 bg-white/85 backdrop-blur border-b border-slate-200">
+        <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/80 backdrop-blur-xl">
           <div className="px-4 sm:px-6 h-16 flex items-center gap-4">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="sm:hidden text-slate-500 hover:text-slate-900 shrink-0"
+              className="sm:hidden shrink-0 rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
               aria-label="Open menu"
             >
               <Menu className="w-5 h-5" />
@@ -62,7 +62,7 @@ export default function PseoAgentLayout({ children, showNewLink = true, project 
               {showNewLink && (
                 <Link
                   to="/setup"
-                  className="hidden lg:inline-flex items-center gap-1.5 text-slate-500 hover:text-slate-900 font-medium"
+                  className="hidden lg:inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-600 shadow-sm transition-colors hover:border-slate-300 hover:text-slate-900"
                 >
                   <Plus className="w-3.5 h-3.5" /> New strategy
                 </Link>
