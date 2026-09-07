@@ -242,15 +242,20 @@ export default function PseoAgentSetup() {
     <PseoAgentLayout showNewLink={false}>
       <main className="app-main animate-page-in">
         <div className="max-w-2xl mx-auto">
-          <Link to="/" className="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 mb-4">
+          <Link to="/" className="mb-5 inline-flex items-center gap-1.5 rounded-lg text-sm font-medium text-slate-500 transition-colors hover:text-slate-900">
             <ArrowLeft className="w-4 h-4" /> Back to dashboard
           </Link>
           <Card padding="lg">
-            <div className="flex items-center gap-2 mb-1">
-              <Search className="w-5 h-5 text-indigo-600" />
-              <h1 className="text-xl font-semibold text-slate-900">Start a PSEO Strategy</h1>
+            <div className="mb-3 flex items-start gap-3.5">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-sm shadow-indigo-600/25">
+                <Search className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="app-section-label">Step 1 of 3</p>
+                <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Start a PSEO strategy</h1>
+              </div>
             </div>
-            <p className="text-sm text-slate-500 mb-8">
+            <p className="text-sm leading-relaxed text-slate-500 mb-8">
               Enter your website, choose where pages get published, and pick a page count. Once you click Analyze,
               we plan a batch of keyword-targeted page opportunities — from your own keyword/topic if you give one,
               or automatically from your site otherwise — and show them to you for review before anything is

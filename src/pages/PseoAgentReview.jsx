@@ -295,14 +295,15 @@ export default function PseoAgentReview() {
       <main className="app-main animate-page-in">
         <div className="max-w-3xl mx-auto space-y-6">
           <Card padding="lg">
-            <h1 className="text-xl font-semibold text-slate-900 mb-1">Review Keywords</h1>
+            <p className="app-section-label mb-1">Step 2 of 3</p>
+            <h1 className="mb-1.5 text-2xl font-semibold tracking-tight text-slate-900">Review keywords</h1>
             {companyName && <p className="text-sm text-slate-500 mb-1">{companyName}</p>}
             {inputAnalysis?.type && (
               <p className="text-xs text-slate-400 mb-3">
                 Input type: <span className="font-medium text-slate-600">{INPUT_TYPE_LABEL[inputAnalysis.type] || inputAnalysis.type}</span>
               </p>
             )}
-            <p className="text-sm text-slate-500">
+            <p className="text-sm leading-relaxed text-slate-500">
               These are candidate keyword opportunities — nothing has been generated or published yet. Select, edit, add,
               or remove keywords below, then finalize your list to start generating pages, one at a time.
             </p>
@@ -310,7 +311,7 @@ export default function PseoAgentReview() {
 
           <Card>
             <div className="flex items-center justify-between mb-2">
-              <h2 className="text-sm font-semibold text-slate-900">Candidate keywords ({entries.length})</h2>
+              <h2 className="text-[13px] font-semibold uppercase tracking-wide text-slate-500">Candidate keywords ({entries.length})</h2>
               <div className="flex items-center gap-3 text-xs">
                 <button type="button" onClick={selectAll} className="text-indigo-600 hover:text-indigo-700 font-medium">
                   Select all
@@ -353,7 +354,7 @@ export default function PseoAgentReview() {
             </form>
           </Card>
 
-          <Card padding="lg" className="text-center">
+          <Card padding="lg" className="sticky bottom-4 text-center">
             <p className="text-sm text-slate-500 mb-3">
               Selected: <span className="font-semibold text-slate-900">{selectedCount}</span> of {entries.length}
             </p>
