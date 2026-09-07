@@ -17,14 +17,16 @@ export default function ActivityFeed({ items }) {
   }
 
   return (
-    <ol className="relative space-y-4 pl-5">
-      <span className="absolute left-[5px] top-1.5 bottom-1.5 w-px bg-slate-200" />
+    <ol className="relative space-y-5 pl-5">
+      <span className="absolute left-[5px] top-2 bottom-2 w-px bg-gradient-to-b from-slate-200 via-slate-200 to-transparent" />
       {items.map((item) => (
         <li key={item.id} className="relative">
-          <span className={`absolute -left-5 top-1.5 w-2.5 h-2.5 rounded-full ring-4 ring-white ${DOT_TONE[item.tone] || DOT_TONE.neutral}`} />
+          <span
+            className={`absolute -left-5 top-1.5 w-2.5 h-2.5 rounded-full ring-4 ring-white ${DOT_TONE[item.tone] || DOT_TONE.neutral}`}
+          />
           <p className="text-sm text-slate-800 leading-snug">{item.text}</p>
-          <div className="mt-1 flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">{item.project}</span>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+            <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">{item.project}</span>
             <span className="text-[11px] text-slate-400">{item.time}</span>
           </div>
         </li>
