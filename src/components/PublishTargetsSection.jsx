@@ -186,12 +186,17 @@ export default function PublishTargetsSection({ projectId }) {
   }
 
   return (
-    <Card>
-      <div className="flex items-center gap-2 mb-1">
-        <Rocket className="w-4 h-4 text-indigo-600" />
-        <h2 className="text-base font-semibold tracking-tight text-slate-900">Publishing connections</h2>
+    <Card padding="lg">
+      <div className="mb-3 flex items-start gap-3.5">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-sm shadow-indigo-600/25">
+          <Rocket className="h-5 w-5" />
+        </span>
+        <div>
+          <p className="app-section-label">Delivery</p>
+          <h2 className="text-lg font-semibold tracking-tight text-slate-900">Publishing connections</h2>
+        </div>
       </div>
-      <p className="text-sm text-slate-500 mb-4">
+      <p className="text-sm leading-relaxed text-slate-500 mb-6">
         Connect where generated pages get committed (source) and, optionally, a separate place they actually deploy
         to (deployment). A normal generated site already deploys automatically and doesn't need either of these.
       </p>
@@ -200,12 +205,13 @@ export default function PublishTargetsSection({ projectId }) {
       {targets === null && !loadError && <Skeleton className="h-20 rounded-lg mb-4" />}
 
       {targets !== null && (
-        <div className="space-y-5">
+        <div className="space-y-6">
           <div>
-            <div className="flex items-center gap-2 mb-2">
-              <GitBranch className="w-3.5 h-3.5 text-slate-500" />
-              <h3 className="text-[13px] font-semibold uppercase tracking-wide text-slate-500">Source (GitHub)</h3>
+            <div className="flex items-center gap-2 mb-3">
+              <GitBranch className="w-3.5 h-3.5 text-slate-400" />
+              <h3 className="app-section-label">Source (GitHub)</h3>
             </div>
+
             {sourceTarget ? (
               <ConnectedRow {...connectedRowProps(sourceTarget)} />
             ) : (
