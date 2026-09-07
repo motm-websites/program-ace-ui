@@ -126,8 +126,8 @@ export default function PseoAgentAddPages() {
   if (loadError) {
     return (
       <PseoAgentLayout>
-        <main className="px-4 py-8">
-          <div className="max-w-xl mx-auto">
+        <main className="app-main animate-page-in">
+          <div className="max-w-2xl mx-auto">
             <p className="text-sm text-red-600">{loadError}</p>
             <Link to="/" className="inline-flex items-center gap-1.5 text-sm text-indigo-600 hover:text-indigo-700 mt-3">
               <ArrowLeft className="w-4 h-4" /> Back to dashboard
@@ -140,24 +140,29 @@ export default function PseoAgentAddPages() {
 
   return (
     <PseoAgentLayout project={project} activeTab="activity" showNewLink={false}>
-      <main className="px-4 py-8">
-        <div className="max-w-xl mx-auto">
+      <main className="app-main animate-page-in">
+        <div className="max-w-2xl mx-auto">
           <Link
             to={`/projects/${projectId}`}
-            className="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 mb-4"
+            className="mb-5 inline-flex items-center gap-1.5 rounded-lg text-sm font-medium text-slate-500 transition-colors hover:text-slate-900"
           >
             <ArrowLeft className="w-4 h-4" /> Back to workflow
           </Link>
 
           <Card padding="lg">
-            <div className="flex items-center gap-2 mb-1">
-              <FilePlus2 className="w-5 h-5 text-indigo-600" />
-              <h1 className="text-xl font-semibold text-slate-900">Create new pages</h1>
+            <div className="mb-3 flex items-start gap-3.5">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-sm shadow-indigo-600/25">
+                <FilePlus2 className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="app-section-label">New batch</p>
+                <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Create new pages</h1>
+              </div>
             </div>
             {project === null ? (
               <Skeleton className="h-4 w-40 mb-8" />
             ) : (
-              <p className="text-sm text-slate-500 mb-8">
+              <p className="text-sm leading-relaxed text-slate-500 mb-8">
                 For <span className="font-medium text-slate-700">{project.company_name}</span>. Publishing is already
                 connected for this website — these pages will go through the exact same generate → validate →
                 publish → verify pipeline and publish automatically using that existing connection.
@@ -191,10 +196,10 @@ export default function PseoAgentAddPages() {
                           type="button"
                           disabled={submitting}
                           onClick={() => handleSelectAiProvider(p.id)}
-                          className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors disabled:opacity-50 ${
+                          className={`app-chip ${
                             aiProvider === p.id
-                              ? 'bg-indigo-600 border-indigo-600 text-white'
-                              : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+                              ? 'app-chip-on'
+                              : 'app-chip-off'
                           }`}
                         >
                           {p.label}

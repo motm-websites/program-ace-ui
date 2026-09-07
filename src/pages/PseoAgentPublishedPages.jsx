@@ -51,8 +51,8 @@ export default function PseoAgentPublishedPages() {
 
   return (
     <PseoAgentLayout project={project} activeTab="published">
-      <main className="px-4 py-8">
-        <div className="max-w-4xl mx-auto space-y-4">
+      <main className="app-main animate-page-in">
+        <div className="max-w-5xl mx-auto space-y-5">
           <PageHeader
             backTo={`/projects/${projectId}`}
             icon={Globe}
@@ -88,12 +88,12 @@ export default function PseoAgentPublishedPages() {
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-slate-100 text-left text-xs font-medium text-slate-500">
-                      <th className="px-4 py-3">Page</th>
-                      <th className="px-4 py-3">Keyword</th>
-                      <th className="px-4 py-3">Published</th>
-                      <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3 text-right">Live page</th>
+                    <tr className="border-b border-slate-200 bg-slate-50/70 text-left">
+                      <th className="app-th">Page</th>
+                      <th className="app-th">Keyword</th>
+                      <th className="app-th">Published</th>
+                      <th className="app-th">Status</th>
+                      <th className="app-th text-right">Live page</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -101,7 +101,7 @@ export default function PseoAgentPublishedPages() {
                       const meta = PAGE_STATUS_META[page.generationStatus] || { label: page.generationStatus, tone: 'neutral' };
                       const publishedLabel = formatExactTimestamp(page.datePublished);
                       return (
-                        <tr key={page.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
+                        <tr key={page.id} className="border-b border-slate-100 last:border-0 transition-colors hover:bg-slate-50">
                           <td className="px-4 py-3 max-w-xs">
                             <p className="font-medium text-slate-900 truncate">{page.title}</p>
                             {page.pageType && <p className="text-xs text-slate-400 mt-0.5">{page.pageType}</p>}

@@ -23,8 +23,8 @@ export default function PseoAgentConnections() {
 
   return (
     <PseoAgentLayout project={project} activeTab="publishing">
-      <main className="px-4 py-8">
-        <div className="max-w-xl mx-auto space-y-4">
+      <main className="app-main animate-page-in">
+        <div className="max-w-2xl mx-auto space-y-5">
           <PageHeader
             backTo={`/projects/${projectId}`}
             icon={Rocket}

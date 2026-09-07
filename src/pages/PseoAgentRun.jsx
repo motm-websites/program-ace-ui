@@ -204,14 +204,14 @@ function PreviewModal({ entryId, keyword, onClose }) {
   }, [entryId]);
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm animate-page-in" onClick={onClose}>
       <div
-        className="bg-white rounded-2xl shadow-xl w-full max-w-3xl h-[85vh] flex flex-col overflow-hidden"
+        className="flex h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-slate-900/10"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
-          <span className="text-sm font-medium text-slate-700 truncate pr-4">Preview — {keyword}</span>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-700" aria-label="Close preview">
+        <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/80 px-5 py-3.5">
+          <span className="truncate pr-4 text-sm font-semibold text-slate-900">Preview — {keyword}</span>
+          <button onClick={onClose} className="rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-200/60 hover:text-slate-700" aria-label="Close preview">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -347,14 +347,14 @@ function EditModal({ entryId, keyword, onClose, onSavedContent }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm animate-page-in" onClick={onClose}>
       <div
-        className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden"
+        className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-slate-900/10"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
-          <span className="text-sm font-medium text-slate-700 truncate pr-4">Edit page — {keyword}</span>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-700" aria-label="Close editor">
+        <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/80 px-5 py-3.5">
+          <span className="truncate pr-4 text-sm font-semibold text-slate-900">Edit page — {keyword}</span>
+          <button onClick={onClose} className="rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-200/60 hover:text-slate-700" aria-label="Close editor">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -759,8 +759,8 @@ export default function PseoAgentRun() {
   if (loadError && !data) {
     return (
       <PseoAgentLayout>
-        <main className="px-4 py-8">
-          <div className="max-w-3xl mx-auto">
+        <main className="app-main animate-page-in">
+          <div className="max-w-4xl mx-auto">
             <Card padding="lg">
               <p className="text-sm text-red-600">{loadError}</p>
             </Card>
@@ -773,8 +773,8 @@ export default function PseoAgentRun() {
   if (!data) {
     return (
       <PseoAgentLayout>
-        <main className="px-4 py-8">
-          <div className="max-w-3xl mx-auto space-y-4">
+        <main className="app-main animate-page-in">
+          <div className="max-w-4xl mx-auto space-y-5">
             <Skeleton className="h-8 w-40" />
             <Skeleton className="h-40 w-full" />
           </div>
@@ -856,8 +856,8 @@ export default function PseoAgentRun() {
 
   return (
     <PseoAgentLayout project={layoutProject} activeTab="activity">
-      <main className="px-4 py-8">
-        <div className="max-w-3xl mx-auto space-y-5">
+      <main className="app-main animate-page-in">
+        <div className="max-w-4xl mx-auto space-y-6">
           {warnings.length > 0 && !warningsDismissed && (
             <Card className="border-amber-200 bg-amber-50">
               <div className="flex items-start justify-between gap-3">
@@ -945,7 +945,7 @@ export default function PseoAgentRun() {
           </Card>
 
           <Card>
-            <h2 className="text-sm font-semibold text-slate-900 mb-3">Workflow progress</h2>
+            <h2 className="mb-4 text-[13px] font-semibold uppercase tracking-wide text-slate-500">Workflow progress</h2>
             {stages.map((s, i) => (
               <StageRow key={s.label} label={s.label} state={s.state} isLast={i === stages.length - 1} />
             ))}

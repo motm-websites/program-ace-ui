@@ -183,7 +183,7 @@ export default function PublishTargetsSection({ projectId }) {
     <Card>
       <div className="flex items-center gap-2 mb-1">
         <Rocket className="w-4 h-4 text-indigo-600" />
-        <h2 className="font-semibold text-slate-900">Publishing connections</h2>
+        <h2 className="text-base font-semibold tracking-tight text-slate-900">Publishing connections</h2>
       </div>
       <p className="text-sm text-slate-500 mb-4">
         Connect where generated pages get committed (source) and, optionally, a separate place they actually deploy
@@ -198,7 +198,7 @@ export default function PublishTargetsSection({ projectId }) {
           <div>
             <div className="flex items-center gap-2 mb-2">
               <GitBranch className="w-3.5 h-3.5 text-slate-500" />
-              <h3 className="text-sm font-medium text-slate-800">Source (GitHub)</h3>
+              <h3 className="text-[13px] font-semibold uppercase tracking-wide text-slate-500">Source (GitHub)</h3>
             </div>
             {sourceTarget ? (
               <ConnectedRow {...connectedRowProps(sourceTarget)} />
@@ -255,7 +255,7 @@ export default function PublishTargetsSection({ projectId }) {
           <div>
             <div className="flex items-center gap-2 mb-2">
               <Rocket className="w-3.5 h-3.5 text-slate-500" />
-              <h3 className="text-sm font-medium text-slate-800">Deployment</h3>
+              <h3 className="text-[13px] font-semibold uppercase tracking-wide text-slate-500">Deployment</h3>
             </div>
             {deploymentTarget ? (
               <ConnectedRow {...connectedRowProps(deploymentTarget)} />
