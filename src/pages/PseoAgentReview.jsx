@@ -310,8 +310,9 @@ export default function PseoAgentReview() {
           </Card>
 
           <Card>
-            <div className="flex items-center justify-between mb-2">
-              <h2 className="text-[13px] font-semibold uppercase tracking-wide text-slate-500">Candidate keywords ({entries.length})</h2>
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="app-section-label">Candidate keywords ({entries.length})</h2>
+
               <div className="flex items-center gap-3 text-xs">
                 <button type="button" onClick={selectAll} className="text-indigo-600 hover:text-indigo-700 font-medium">
                   Select all
