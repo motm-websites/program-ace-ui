@@ -1,0 +1,621 @@
+// A deterministic, framework-agnostic HTML renderer for PSEO page content
+// (CLAUDE.md §16) — the counterpart to renderPage.js's renderPageTsx(), used
+// in exactly two places: (1) an external GitHub publishing target
+// (publishers/githubTargetPublisher.js), where the destination repo's own
+// framework (Next.js, Jekyll, Hugo, a plain static site, anything) is
+// unknown and can't safely be assumed the way renderPageTsx() assumes an
+// LPB-generated React app's own conventions; and (2) the "optional preview"
+// action (GET /api/pseo/preview/:entryId), so a preview never depends on a
+// framework-specific render either. Deliberately NO Claude call — same
+// "content is already written, this step is pure assembly" principle as
+// renderPageTsx() itself.
+//
+// Output is one COMPLETE, self-contained HTML document — safe to write
+// directly into any repo and safe to render directly in a sandboxed
+// <iframe> for preview. Two modes (site-aware PSEO rendering pass):
+// - No usable siteProfile.externalChrome (the original, still-default
+//   behavior): one inline <style> block, fully self-contained, no external
+//   assets, no build step — byte-identical to this file's original output.
+// - A usable siteProfile.externalChrome (readSite.js's
+//   buildExternalSiteProfile(), for a project with no buildable repo):
+//   generated content is wrapped in the site's OWN captured header/footer
+//   markup and linked to its OWN stylesheet(s), so the page visually
+//   belongs to that site — the VPS/SFTP + GitHub-fallback counterpart to
+//   renderPage.js's real component-import mechanism for repo-based targets.
+//   Captured HTML is re-sanitized here too (sanitizeCapturedHtml(),
+//   websiteSnapshot.js) as a second, defense-in-depth layer on top of
+//   capture-time sanitization — never trust captured third-party HTML
+//   blindly, even from this codebase's own earlier stage.
+
+import { sanitizeCapturedHtml } from './websiteSnapshot.js';
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+// Every [STAT: ...] marker (left in place by contentWriter.js, step 4) is a
+// literal "[STAT: ...]" bracket in the writer's text — confirmed on a real
+// live WordPress page, it renders as raw, visibly-broken placeholder text.
+// renderPage.js already strips this before rendering; this renderer (the one
+// wordpressAdapter.js and the GitHub-fallback path actually use) never did —
+// a real, confirmed gap, fixed here. Same regex/behavior as renderPage.js's
+// own stripStatMarkers(), duplicated rather than shared per this codebase's
+// small-per-file-helper convention (CLAUDE.md §10).
+function stripStatMarkers(html) {
+  if (!html) return html;
+  return html
+    .replace(/\s*\[STAT:[^\]]*\]\s*/g, ' ')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/[ \t]+([.,;:!?)])/g, '$1')
+    .replace(/\(\s*\)/g, '')
+    .trim();
+}
+
+// Title-cases a raw keyword/topic string into an H1-ready heading — e.g.
+// "how to identify growth gaps in a manufacturing business" ->
+// "How to Identify Growth Gaps in a Manufacturing Business". Standard
+// AP-style title case: the first and last word are always capitalized;
+// short "minor" words (articles, coordinating conjunctions, short
+// prepositions) stay lowercase everywhere else. Deterministic and pure — no
+// AI call, no risk of drifting from the actual primary keyword the URL slug
+// is also derived from (slugifyForFile() below already uses entry.keyword
+// directly; this is the same source of truth, just formatted for display).
+const TITLE_CASE_MINOR_WORDS = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'in', 'nor', 'of', 'on', 'or', 'so', 'the', 'to', 'up', 'yet']);
+
+// A token that's already fully uppercase in the ORIGINAL text (e.g. "AI",
+// "API", "CRM", "B2B", "SEO") is preserved exactly as written, instead of
+// being lowercased then re-capitalized down to just its first letter (the
+// old behavior turned "AI" into "Ai" — confirmed on a real generated page:
+// keyword "AI company search" rendered as H1 "Ai Company Search"). Generic
+// on purpose, no hardcoded acronym list: any word that is its own uppercase
+// form AND differs from its own lowercase form (i.e. contains at least one
+// letter) is treated as a deliberate acronym. A word with no letters at all
+// (e.g. "2024") has toUpperCase()===toLowerCase()===itself and is correctly
+// excluded, falling through to the normal path below unaffected.
+function isAllCapsAcronym(word) {
+  return word === word.toUpperCase() && word !== word.toLowerCase();
+}
+
+export function toTitleCase(text) {
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return '';
+  return words
+    .map((word, i) => {
+      if (isAllCapsAcronym(word)) return word;
+      const lower = word.toLowerCase();
+      if (i !== 0 && i !== words.length - 1 && TITLE_CASE_MINOR_WORDS.has(lower)) return lower;
+      return lower.charAt(0).toUpperCase() + lower.slice(1);
+    })
+    .join(' ');
+}
+
+// A URL-safe slug for the committed filename — independent of
+// renderPageTsx()'s own componentName/routePath scheme, since this render
+// path never touches an existing app's routing conventions at all.
+export function slugifyForFile(input) {
+  const base = String(input || '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return base || 'page';
+}
+
+export function renderFaqHtml(faq) {
+  if (!Array.isArray(faq) || !faq.length) return '';
+  const items = faq
+    .map(
+      (f) => `
+      <details class="faq-item">
+        <summary><strong>${escapeHtml(f.question)}</strong></summary>
+        <div class="faq-answer">${applyBodyFontSize(stripStatMarkers(f.answerHtml || ''))}</div>
+      </details>`
+    )
+    .join('\n');
+  return `
+    <section class="pseo-faq">
+      <h2>Frequently Asked Questions</h2>
+      ${items}
+    </section>`;
+}
+
+// The single authoritative FAQ source is content.faq (rendered by
+// renderFaqHtml() above) — never content.sections. Confirmed root cause of a
+// real production bug (a live WordPress page with TWO "Frequently Asked
+// Questions" headings): contentWriter.js's own blueprint occasionally
+// included an FAQ-shaped outline entry (e.g. "Frequently Asked Questions
+// About X"), which got written as a normal body section and rendered here
+// alongside the real content.faq array. contentWriter.js's
+// filterOutlineSections() now drops this at generation time so it should
+// never reach this renderer for new content — this filter is the second,
+// defense-in-depth layer (this renderer previously had NO such filter at
+// all, unlike renderPage.js's own equivalent, which is the reason this
+// exact bug reached WordPress specifically) so an older/malformed blueprint
+// still renders correctly.
+const FAQ_HEADING_RE = /frequently asked questions|^faqs?$/i;
+
+function filterFaqLikeSections(sections) {
+  const all = Array.isArray(sections) ? sections : [];
+  return all.filter((s) => !FAQ_HEADING_RE.test((s?.heading || '').trim()));
+}
+
+function renderFaqJsonLd(faq) {
+  if (!Array.isArray(faq) || !faq.length) return '';
+  const stripTags = (html) => String(html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faq.map((f) => ({
+      '@type': 'Question',
+      name: f.question,
+      acceptedAnswer: { '@type': 'Answer', text: stripTags(f.answerHtml) },
+    })),
+  };
+  // Escape "<" the same way renderPage.js's safeJsonLd() does, so a literal
+  // "</script>" inside the JSON can never close the tag early.
+  return `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>`;
+}
+
+// Inline styles, alongside the class names below — not either/or. The
+// class names alone are enough on renderStaticHtmlPage()'s own two
+// templates (each carries a real <style> block, CLAUDE.md's site-aware
+// rendering pass), but buildCtaHtml()/buildResourceCtaHtml() are ALSO the
+// path that reaches a WordPress post's `post.content`
+// (wordpressAdapter.js), which this file's own renderContentBodyHtml()
+// comment already established never carries this module's <style> block —
+// so the class name alone renders as a bare, unstyled link there today.
+// Inline styles are the same fix applyBodyFontSize() already uses for
+// exactly this constraint (a destination theme this code doesn't control).
+// A real, visible ":hover" transition can't be expressed via a plain style
+// attribute — WordPress-rendered buttons get the same solid base look
+// (padding/radius/color/cursor) without the hover animation the other two
+// paths' real stylesheets provide; not worth embedding a <style> tag into
+// post content just for a hover microinteraction.
+const CTA_BUTTON_INLINE_STYLE =
+  'display:inline-block;margin-top:1rem;padding:0.9rem 2.25rem;border-radius:9999px;font-weight:700;font-size:0.9375rem;text-decoration:none;background-color:#4f46e5;color:#fff;cursor:pointer;';
+const RESOURCE_CTA_BUTTON_INLINE_STYLE =
+  'display:inline-block;padding:0.3rem 0.85rem;margin:0 0.15rem;border-radius:9999px;border:1.5px solid #4f46e5;font-weight:600;font-size:0.9em;line-height:1.5;text-decoration:none;color:#4f46e5;cursor:pointer;';
+
+export function buildCtaHtml(cta) {
+  if (!cta) return '';
+  return `
+    <section class="pseo-cta">
+      ${cta.headline ? `<h2>${escapeHtml(cta.headline)}</h2>` : ''}
+      ${applyBodyFontSize(stripStatMarkers(cta.bodyHtml || ''))}
+      ${cta.primaryActionPath ? `<a class="pseo-cta-button" style="${CTA_BUTTON_INLINE_STYLE}" href="${escapeHtml(cta.primaryActionPath)}">Learn more</a>` : ''}
+    </section>`;
+}
+
+// Resource-Based CTA feature, Phase 2. content.resourceCta was ALREADY
+// hard-validated against the project's real resource_map in
+// contentWriter.js (validateResourceCta()) before ever being saved — its
+// url/title are trusted by the time they reach here, same as every other
+// already-validated field this renderer displays. Returns '' (renders
+// nothing) when null — a page with no genuinely relevant resource is a
+// normal outcome, not a missing/broken CTA. Required exact copy, never
+// AI-generated — a fixed sentence template so the wording can never drift,
+// same "structural UI copy is hardcoded in the renderer" convention
+// buildCtaHtml() above already uses for its own "Learn more" button label.
+// Shared by every rendering path in this file (renderContentBodyHtml() for
+// WordPress, and renderStaticHtmlPage()'s single ctaHtml/resourceCtaHtml
+// pair reused across both its chrome-wrapped and fallback-generic
+// templates) — one implementation, never a second hand-copied version.
+export function buildResourceCtaHtml(resourceCta) {
+  if (!resourceCta || !resourceCta.url || !resourceCta.title) return '';
+  return `
+    <section class="pseo-resource-cta">
+      <p>Want a deeper framework? Explore our <a href="${escapeHtml(resourceCta.url)}" class="pseo-resource-cta-button" style="${RESOURCE_CTA_BUTTON_INLINE_STYLE}">${escapeHtml(resourceCta.title)}</a>.</p>
+    </section>`;
+}
+
+// content.conclusion (contentWriter.js's shared content-generation layer,
+// CLAUDE.md §14) — one final section, rendered after FAQ and immediately
+// before the CTA (see both call sites below). Reuses the exact same
+// "pseo-section" class/heading pattern every regular body section already
+// uses, so it inherits this file's existing heading font-weight/table/
+// paragraph-spacing CSS automatically — no new styling needed.
+function buildConclusionHtml(conclusion) {
+  if (!conclusion?.bodyHtml) return '';
+  return `
+    <section class="pseo-section">
+      <h2>${escapeHtml(conclusion.headline || 'Conclusion')}</h2>
+      ${applyBodyFontSize(stripStatMarkers(conclusion.bodyHtml))}
+    </section>`;
+}
+
+// Body/content font size — WordPress live-testing found generated article
+// text reads too small. renderContentBodyHtml() (below) is what actually
+// becomes a WordPress post's `content` field, and it previously emitted
+// PLAIN semantic HTML with no styling at all: the `pseo-*` class names on
+// each element have no matching CSS anywhere (WordPress never sees this
+// module's own <style> block, only renderStaticHtmlPage()'s standalone pages
+// do), so body text rendered at whatever size the destination site's OWN
+// theme happens to default paragraphs to — genuinely unstyled, not merely
+// "small". Since we can't and shouldn't touch a destination site's theme
+// CSS globally, this wraps the generated body in one inline-styled
+// container instead — scoped to exactly this generated content, nothing
+// else on the page. Font-size only; headings are deliberately NOT resized
+// here (kept at whatever size the destination theme already renders them),
+// matching the explicit "increase body copy, leave heading hierarchy alone"
+// requirement. `!important` is used ONLY on the two rules that would
+// otherwise silently lose to many themes' own more-specific
+// `.entry-content p` (or similar) selectors — inline styles alone are not
+// always specific enough to win that fight, and a scoped font-size bump
+// that a theme's own CSS quietly overrides would ship as no fix at all.
+const PSEO_BODY_FONT_SIZE = '1.125rem'; // ~18px — a real, noticeable step up from the ~16px browser/theme default
+const PSEO_BODY_LINE_HEIGHT = '1.75';
+const PSEO_CONTENT_INLINE_STYLE = `font-size:${PSEO_BODY_FONT_SIZE};line-height:${PSEO_BODY_LINE_HEIGHT};`;
+const PSEO_PARAGRAPH_INLINE_STYLE = `font-size:${PSEO_BODY_FONT_SIZE} !important;line-height:${PSEO_BODY_LINE_HEIGHT} !important;`;
+
+// Applies the scoped body-copy sizing directly to every <p>/<li> in a chunk
+// of already-generated HTML (contentWriter.js's own output — lead/section
+// bodies/FAQ answers), rather than relying only on the wrapping container's
+// inline style to cascade — a theme with its own `.entry-content p{font-size:...}`
+// rule can otherwise still win over an ancestor's plain (non-!important)
+// inline style. Deliberately untouched: headings (h2/h3/h4), <a>, <strong>,
+// <em> — sizing/hierarchy for those stays exactly as the destination theme
+// already renders them.
+function applyBodyFontSize(html) {
+  if (!html) return html;
+  return html
+    .replace(/<p(\s[^>]*)?>/gi, (match, attrs) => `<p${attrs || ''} style="${PSEO_PARAGRAPH_INLINE_STYLE}">`)
+    .replace(/<li(\s[^>]*)?>/gi, (match, attrs) => `<li${attrs || ''} style="${PSEO_PARAGRAPH_INLINE_STYLE}">`);
+}
+
+// Body-only HTML — no <html>/<head>/<style> wrapper, and deliberately NO
+// repeated <h1> for the title (unlike renderStaticHtmlPage() below) — for a
+// destination that already renders its own page chrome and title from
+// separate fields, e.g. a WordPress post: post.title carries the title,
+// post.content carries only this (server/pseo/publishers/wordpressAdapter.js,
+// the "Final Stage: Deployment Integration" work). Reuses renderFaqHtml()
+// above and the same CTA assembly renderStaticHtmlPage() itself uses, so
+// there's still only one place that knows how to turn contentWriter.js's
+// output shape into FAQ/CTA HTML — never a third, hand-copied version.
+//
+// Deliberately does NOT accept a `siteProfile` parameter (site-aware PSEO
+// rendering pass) — WordPress's own active theme already supplies the
+// site's header/nav/footer/branding for every post regardless of what
+// content this function produces, so injecting siteProfile.externalChrome's
+// captured header/footer HTML here would duplicate WordPress's own chrome,
+// not preserve it. externalChrome.designTokens is also always null today
+// (websiteSnapshot.js deliberately doesn't fetch/parse third-party CSS
+// content in this pass, see its own comment), so there's nothing real yet
+// for even an optional content-area color-coordination mode to consume —
+// adding an unused parameter for that now would be speculative. If
+// designTokens is ever populated in a future pass, this signature is the
+// place to extend, not before.
+export function renderContentBodyHtml(content = {}) {
+  // Never rendered — removed per explicit client direction: no free-standing
+  // paragraph between the H1 (the WordPress post title) and the first H2
+  // section, regardless of content. contentWriter.js no longer generates
+  // content.answerFirst either (always null going forward), but this stays
+  // unconditional so an OLDER already-saved entry that still has a real
+  // value here also stops showing it the next time this page is
+  // re-rendered/republished.
+  const leadHtml = '';
+  const sectionsHtml = filterFaqLikeSections(content.sections)
+    .map((s) => {
+      const level = ['h2', 'h3', 'h4'].includes(s.level) ? s.level : 'h2';
+      return `<section class="pseo-section">\n<${level}>${escapeHtml(s.heading)}</${level}>\n${applyBodyFontSize(stripStatMarkers(s.bodyHtml || ''))}\n</section>`;
+    })
+    .join('\n');
+  const body = [
+    leadHtml,
+    sectionsHtml,
+    renderFaqHtml(content.faq),
+    buildConclusionHtml(content.conclusion),
+    buildResourceCtaHtml(content.resourceCta),
+    buildCtaHtml(content.cta),
+  ]
+    .filter(Boolean)
+    .join('\n');
+  // The wrapping div's own inline font-size/line-height is a second,
+  // belt-and-suspenders layer (covers anything applyBodyFontSize() didn't
+  // touch, e.g. FAQ answer <p>s not routed through it) — never the sole
+  // mechanism, since it alone can lose to a more specific theme selector.
+  return `<div style="${PSEO_CONTENT_INLINE_STYLE}">\n${body}\n</div>`;
+}
+
+// siteProfile.externalChrome is only usable when there's at least a header,
+// footer, or nav to wrap content with — a stylesheet/logo alone isn't
+// reason enough to abandon the safe, fully self-contained fallback
+// template. navHtml counts too (generic, not site-specific): a real site
+// whose top navigation is a bare <nav> with no <header> wrapper and no
+// <footer> at all would otherwise never qualify for chrome-wrapped
+// rendering despite a perfectly real, usable navigation having been
+// captured.
+function usableExternalChrome(siteProfile) {
+  const chrome = siteProfile?.externalChrome;
+  if (!chrome) return null;
+  return chrome.headerHtml || chrome.footerHtml || chrome.navHtml ? chrome : null;
+}
+
+function buildChromeStylesheetLinks(chrome) {
+  const urls = [...(chrome.stylesheetUrls || []), ...(chrome.fontUrls || [])];
+  return urls.map((url) => `<link rel="stylesheet" href="${escapeHtml(url)}" />`).join('\n');
+}
+
+// usableExternalChrome() below accepts a footer-only capture as "usable" —
+// confirmed on real live pages (motsb2b.com, quickicp.com) that header
+// capture can fail while footer capture succeeds, which previously shipped
+// a page with real site styling/footer but literally no way back to the
+// site at all. This is the fallback for exactly that case: small, entirely
+// self-generated (no captured third-party HTML, so no sanitizeCapturedHtml()
+// call is needed here — every value either comes from escapeHtml() or is a
+// literal) — just a home link, plus the site's own logo image if one was
+// captured. Never used when a real headerHtml was found; that's still
+// preferred and rendered as-is.
+//
+// FIX (real bug, confirmed on a real live page): when no logoUrl was
+// captured EITHER (true for every motsb2b.com/quickicp.com page seen so
+// far — the same capture gap that leaves headerHtml null also tends to
+// leave logoUrl null), this used to return an <a> with literally nothing
+// inside it — a fully empty, invisible link with only a 1px border-bottom
+// for the whole "header." It rendered correctly in the HTML source, so it
+// was easy to miss, but was indistinguishable from "no header at all" to
+// an actual visitor. Now falls back to visible text — companyName if
+// available, else a plain "Home" label — so there is always something a
+// visitor can actually see and click.
+function buildFallbackHeaderHtml(chrome, companyName) {
+  const homeHref = chrome.assetBaseUrl ? `${chrome.assetBaseUrl}/` : '/';
+  const logoImg = chrome.logoUrl ? `<img src="${escapeHtml(chrome.logoUrl)}" alt="" style="height:2rem;width:auto;" />` : '';
+  const label = logoImg ? '' : `<span style="font-weight:700;font-size:1.05rem;">${escapeHtml(companyName || 'Home')}</span>`;
+  return `<header class="pseo-fallback-header" style="padding:1rem 1.5rem;border-bottom:1px solid #e2e8f0;"><a href="${escapeHtml(homeHref)}" style="display:inline-flex;align-items:center;gap:0.5rem;text-decoration:none;color:inherit;">${logoImg}${label}</a></header>`;
+}
+
+// Renders one entry's already-written content (contentWriter.js's output
+// shape — see CLAUDE.md §14: meta/answerFirst/sections/faq/cta) into a
+// complete HTML page. Never throws — a missing/malformed piece degrades to
+// an empty section rather than failing the whole render, same "content is
+// what it is, render what's there" convention as renderPageTsx().
+//
+// `siteProfile` is optional (site-aware PSEO rendering pass) — see this
+// file's own header comment for the two modes this produces.
+export function renderStaticHtmlPage({ content = {}, entry = {}, companyName, siteProfile = null }) {
+  // `title` (the <title> tag / meta title / JSON-LD headline) can stay
+  // AI-written/SEO-optimized — that's a legitimate separate concern. The H1
+  // is a DIFFERENT value: it must reliably be the primary keyword/topic
+  // (entry.keyword), never an AI-generated field that could drift from it —
+  // the same source of truth slugifyForFile() below already uses for the
+  // URL. See toTitleCase()'s own comment above.
+  const title = content?.meta?.title || entry?.keyword || 'Untitled Page';
+  const h1Title = toTitleCase(entry?.keyword) || title;
+  const description = content?.meta?.description || '';
+  const fileSlug = slugifyForFile(entry?.keyword || title);
+
+  const sectionsHtml = filterFaqLikeSections(content.sections)
+    .map((s) => {
+      const level = ['h2', 'h3', 'h4'].includes(s.level) ? s.level : 'h2';
+      return `<section class="pseo-section">\n<${level}>${escapeHtml(s.heading)}</${level}>\n${stripStatMarkers(s.bodyHtml || '')}\n</section>`;
+    })
+    .join('\n');
+
+  const ctaHtml = content.cta
+    ? `
+    <section class="pseo-cta">
+      ${content.cta.headline ? `<h2>${escapeHtml(content.cta.headline)}</h2>` : ''}
+      ${stripStatMarkers(content.cta.bodyHtml || '')}
+      ${content.cta.primaryActionPath ? `<a class="pseo-cta-button" href="${escapeHtml(content.cta.primaryActionPath)}">Learn more</a>` : ''}
+    </section>`
+    : '';
+
+  // content.conclusion (contentWriter.js's shared content-generation layer)
+  // — one final section, after FAQ, immediately before the CTA above.
+  // Reuses buildConclusionHtml() rather than a third hand-copied version of
+  // the same markup (renderContentBodyHtml() above already uses it too).
+  const conclusionHtml = buildConclusionHtml(content.conclusion);
+
+  // Resource-Based CTA feature, Phase 2 — placed between the conclusion and
+  // the existing company/contact CTA in BOTH templates below (the
+  // chrome-wrapped branch and the fallback-generic branch both reuse this
+  // one value, same as ctaHtml/conclusionHtml above).
+  const resourceCtaHtml = buildResourceCtaHtml(content.resourceCta);
+
+  const publishedAt = new Date().toISOString();
+  const articleJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: title,
+    description,
+    datePublished: publishedAt,
+    ...(companyName ? { author: { '@type': 'Organization', name: companyName }, publisher: { '@type': 'Organization', name: companyName } } : {}),
+  };
+
+  const chrome = usableExternalChrome(siteProfile);
+
+  if (chrome) {
+    // Site-aware mode: wrap generated content in the site's OWN captured
+    // header/footer, link its OWN stylesheet(s)/font(s) instead of the
+    // generic inline template, and resolve any remaining relative URLs
+    // left in the captured markup (and the generated content's own
+    // internal-link paths, correctly — both belong to the same destination
+    // site) via a single <base> tag rather than rewriting every href/src by
+    // hand. Captured HTML is re-sanitized here too (sanitizeCapturedHtml(),
+    // websiteSnapshot.js) as a second, defense-in-depth layer — never trust
+    // captured third-party HTML blindly, even from this codebase's own
+    // earlier stage.
+    // Real bug found on a real live site (motsb2b.com): its top navigation
+    // is a bare <nav>, never wrapped in a <header> tag at all — so
+    // headerHtml always came back empty even though extractChromeFromDom()
+    // (websiteSnapshot.js) was ALREADY separately capturing a complete,
+    // real, fully-styled navHtml (real logo, real branding, real menu)
+    // every single time. That captured navHtml was being discarded because
+    // this line only ever looked at headerHtml. Generic fix, not scoped to
+    // any one site: prefer a real captured <header>, then a real captured
+    // <nav>, and only fall back to the fully generated placeholder header
+    // when NEITHER was found for a given site.
+    const headerHtml = chrome.headerHtml
+      ? sanitizeCapturedHtml(chrome.headerHtml)
+      : chrome.navHtml
+        ? sanitizeCapturedHtml(chrome.navHtml)
+        : buildFallbackHeaderHtml(chrome, companyName);
+    const footerHtml = sanitizeCapturedHtml(chrome.footerHtml || '');
+    const stylesheetLinks = buildChromeStylesheetLinks(chrome);
+    const baseTag = chrome.assetBaseUrl ? `<base href="${escapeHtml(chrome.assetBaseUrl)}/" />` : '';
+    // Accent color — matches the destination site's own real brand color
+    // (websiteSnapshot.js's detectAccentColor(), always returned as a
+    // normalized "rgb(r, g, b)" string) instead of a generic indigo
+    // default, so the CTA button/hero border never visibly clash with a
+    // site's own header button (confirmed via a real screenshot:
+    // motsb2b.com's real button is red/orange, this template's old
+    // hardcoded button was indigo). Falls back to the original indigo
+    // values whenever no accent color was detected (e.g. quickicp.com,
+    // whose colors are Tailwind-class-based rather than inline color
+    // literals) — same "never invent a color the site doesn't have"
+    // principle renderPage.js already applies to Tailwind config tokens.
+    const accentColor = chrome.accentColor || 'rgb(99, 102, 241)';
+    const accentColorTint = accentColor.replace(/^rgb\(/, 'rgba(').replace(/\)$/, ', 0.08)');
+
+    const html = `<!doctype html>
+<html lang="en">
+<head>
+${baseTag}
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>${escapeHtml(title)}</title>
+<meta name="description" content="${escapeHtml(description)}" />
+<script type="application/ld+json">${JSON.stringify(articleJsonLd).replace(/</g, '\\u003c')}</script>
+${renderFaqJsonLd(content.faq)}
+${stylesheetLinks}
+<style>
+  /* Only the generated-content region is styled here — the site's own
+     linked stylesheet(s) above already style the captured header/footer,
+     and this must never override that (no :root/body-level rules here,
+     unlike the fallback template below). */
+  .pseo-generated-content { max-width: 760px; margin: 0 auto; padding: 3rem 1.5rem 4rem; font-size: 1.125rem; line-height: 1.75; }
+  .pseo-generated-content .pseo-hero { border-left: 3px solid ${accentColor}; padding-left: 1rem; margin-bottom: 2.5rem; }
+  /* font-weight is explicit on every heading rule below, not left to the
+     browser default — confirmed on a real live page that the destination
+     site's OWN linked stylesheet (Tailwind's Preflight base layer) sets
+     h1-h6 { font-weight: inherit }, which silently strips the default bold
+     weight from every heading in this content region. A class-qualified
+     selector here already wins on specificity over that bare-tag Preflight
+     rule, so declaring the weight explicitly is enough — no !important
+     needed. */
+  .pseo-generated-content .pseo-hero h1 { font-size: clamp(1.75rem, 4vw, 2.5rem); font-weight: 700; margin: 0 0 1rem; }
+  /* Paragraph spacing — confirmed missing on a real live page (quickicp.com):
+     the destination site's own stylesheet zeroes paragraph margin entirely
+     (p{margin:0;padding:0}, part of the same Tailwind reset that strips
+     heading bold-weight), so generated paragraphs ran together with no
+     visible gap between them at all. This is the one rule that was missing
+     from this fix the first time — headings/tables were covered, plain <p>
+     spacing wasn't. */
+  .pseo-generated-content p { margin: 0 0 1.25rem; }
+  .pseo-generated-content .pseo-section { margin: 2.5rem 0; }
+  .pseo-generated-content .pseo-section h2 { font-size: 1.5rem; font-weight: 700; border-bottom: 2px solid #e2e8f0; padding-bottom: 0.4rem; }
+  .pseo-generated-content .pseo-section h3 { font-size: 1.2rem; font-weight: 700; }
+  .pseo-generated-content .pseo-faq { margin-top: 3rem; }
+  /* FAQ + CTA heading font-weight — confirmed missing on a real live page:
+     the earlier heading fix only covered .pseo-section h2/h3, not these two
+     other headings (same "Frequently Asked Questions"/CTA headline text,
+     just living under a different class), so both were still silently
+     stripped of bold weight by the same Preflight h1-h6{font-weight:inherit}
+     reset described above. */
+  .pseo-generated-content .pseo-faq h2 { font-size: 1.5rem; font-weight: 700; }
+  .pseo-generated-content .faq-item { border: 1px solid #e2e8f0; border-radius: 0.75rem; padding: 0.9rem 1.1rem; margin-bottom: 0.75rem; }
+  .pseo-generated-content .faq-item summary { cursor: pointer; font-weight: 600; }
+  .pseo-generated-content .faq-answer { margin-top: 0.6rem; }
+  .pseo-generated-content .pseo-cta { margin-top: 3rem; padding: 2rem; border-radius: 1rem; background: ${accentColorTint}; text-align: center; }
+  .pseo-generated-content .pseo-cta h2 { font-size: 1.5rem; font-weight: 700; }
+  .pseo-generated-content .pseo-cta-button { display: inline-block; margin-top: 1rem; padding: 0.7rem 1.6rem; border-radius: 999px; background: ${accentColor}; color: #fff; text-decoration: none; font-weight: 600; cursor: pointer; transition: opacity 0.2s ease; }
+  .pseo-generated-content .pseo-cta-button:hover { opacity: 0.9; }
+  .pseo-generated-content .pseo-resource-cta { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid #e2e8f0; }
+  .pseo-generated-content .pseo-resource-cta p { margin: 0; }
+  .pseo-generated-content .pseo-resource-cta-button { display: inline-block; padding: 0.3rem 0.85rem; margin: 0 0.15rem; border-radius: 999px; border: 1.5px solid ${accentColor}; color: ${accentColor}; font-weight: 600; font-size: 0.9em; text-decoration: none; cursor: pointer; transition: background-color 0.2s ease, color 0.2s ease; }
+  .pseo-generated-content .pseo-resource-cta-button:hover { background-color: ${accentColor}; color: #fff; }
+  /* Table CSS — confirmed missing entirely before this change. The
+     destination site's own stylesheet (Tailwind Preflight) sets a bare
+     table { border-collapse: collapse } with no visible border/padding of
+     its own, so an AI-written <table> (already correct, semantic
+     <thead>/<tbody>/<th>/<td> markup — contentWriter.js needs no change)
+     rendered completely bare without these rules. */
+  .pseo-generated-content table { width: 100%; border-collapse: collapse; margin: 1.75rem 0; font-size: 0.95rem; }
+  .pseo-generated-content th,
+  .pseo-generated-content td { border: 1px solid #e2e8f0; padding: 0.65rem 0.9rem; text-align: left; vertical-align: top; }
+  .pseo-generated-content thead th { background: #f8fafc; font-weight: 700; }
+</style>
+</head>
+<body>
+${headerHtml}
+<main class="pseo-generated-content prose">
+  <div class="pseo-hero">
+    <h1>${escapeHtml(h1Title)}</h1>
+  </div>
+  ${sectionsHtml}
+  ${renderFaqHtml(content.faq)}
+  ${conclusionHtml}
+  ${resourceCtaHtml}
+  ${ctaHtml}
+</main>
+${footerHtml}
+</body>
+</html>`;
+
+    return { html, fileSlug, title, usedExternalChrome: true };
+  }
+
+  // Fallback — fully self-contained, byte-identical to this function's
+  // original (pre-site-aware-rendering) output. Every existing caller with
+  // no siteProfile, or a siteProfile with no usable externalChrome (e.g.
+  // githubTargetPublisher.js's own fallback path when repo structure can't
+  // be detected, or an external site whose chrome couldn't be captured at
+  // all), keeps getting exactly this.
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>${escapeHtml(title)}</title>
+<meta name="description" content="${escapeHtml(description)}" />
+<script type="application/ld+json">${JSON.stringify(articleJsonLd).replace(/</g, '\\u003c')}</script>
+${renderFaqJsonLd(content.faq)}
+<style>
+  :root { color-scheme: light; }
+  /* Body copy size — previously unset, inheriting the ~16px browser
+     default, which read small next to the deliberately large heading sizes
+     below. Headings all already set their own explicit font-size (h1/h2/h3
+     rules further down), so raising the shared body base size here only
+     affects paragraphs/lists/FAQ answers/CTA copy — heading sizes are
+     completely unaffected by this cascade. */
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1e293b; background: #ffffff; font-size: 1.125rem; line-height: 1.75; }
+  .pseo-page { max-width: 760px; margin: 0 auto; padding: 3rem 1.5rem 4rem; }
+  .pseo-hero { border-left: 3px solid #6366f1; padding-left: 1rem; margin-bottom: 2.5rem; }
+  .pseo-hero h1 { font-size: clamp(1.75rem, 4vw, 2.5rem); margin: 0 0 1rem; }
+  .pseo-section { margin: 2.5rem 0; }
+  .pseo-section h2 { font-size: 1.5rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 0.4rem; }
+  .pseo-section h3 { font-size: 1.2rem; }
+  .pseo-faq { margin-top: 3rem; }
+  .faq-item { border: 1px solid #e2e8f0; border-radius: 0.75rem; padding: 0.9rem 1.1rem; margin-bottom: 0.75rem; }
+  .faq-item summary { cursor: pointer; font-weight: 600; }
+  .faq-answer { margin-top: 0.6rem; color: #334155; }
+  .pseo-cta { margin-top: 3rem; padding: 2rem; border-radius: 1rem; background: #eef2ff; text-align: center; }
+  .pseo-cta-button { display: inline-block; margin-top: 1rem; padding: 0.7rem 1.6rem; border-radius: 999px; background: #4f46e5; color: #fff; text-decoration: none; font-weight: 600; cursor: pointer; transition: opacity 0.2s ease; }
+  .pseo-cta-button:hover { opacity: 0.9; }
+  .pseo-resource-cta { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid #e2e8f0; color: #64748b; }
+  .pseo-resource-cta p { margin: 0; }
+  .pseo-resource-cta-button { display: inline-block; padding: 0.3rem 0.85rem; margin: 0 0.15rem; border-radius: 999px; border: 1.5px solid #4f46e5; color: #4f46e5; font-weight: 600; font-size: 0.9em; text-decoration: none; cursor: pointer; transition: background-color 0.2s ease, color 0.2s ease; }
+  .pseo-resource-cta-button:hover { background-color: #4f46e5; color: #fff; }
+  .pseo-meta { color: #64748b; font-size: 0.85rem; margin-bottom: 0.5rem; }
+</style>
+</head>
+<body>
+<main class="pseo-page">
+  <div class="pseo-meta">Published ${escapeHtml(publishedAt.slice(0, 10))}${companyName ? ` &middot; ${escapeHtml(companyName)}` : ''}</div>
+  <div class="pseo-hero">
+    <h1>${escapeHtml(h1Title)}</h1>
+  </div>
+  ${sectionsHtml}
+  ${renderFaqHtml(content.faq)}
+  ${conclusionHtml}
+  ${resourceCtaHtml}
+  ${ctaHtml}
+</main>
+</body>
+</html>`;
+
+  return { html, fileSlug, title };
+}
