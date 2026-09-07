@@ -208,7 +208,7 @@ export default function Dashboard() {
   if (projects === null) {
     return (
       <PseoAgentLayout showNewLink={false}>
-        <main className="max-w-5xl mx-auto px-4 sm:px-6 py-10">
+        <main className="max-w-5xl mx-auto px-4 sm:px-6 py-10 animate-page-in">
           {loadError ? (
             <p className="text-sm text-red-600">{loadError}</p>
           ) : (
@@ -225,7 +225,7 @@ export default function Dashboard() {
   if (!projects.length) {
     return (
       <PseoAgentLayout showNewLink={false}>
-        <main>
+        <main className="animate-page-in">
           <div className="bg-gradient-to-b from-slate-950 to-slate-900 text-white">
             <div className="max-w-3xl mx-auto px-4 sm:px-6 py-20 sm:py-28 text-center">
               <div className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-300 bg-indigo-500/10 border border-indigo-400/20 rounded-full px-3 py-1 mb-6">
@@ -270,7 +270,7 @@ export default function Dashboard() {
 
   return (
     <PseoAgentLayout showNewLink={false}>
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-10">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-10 animate-page-in">
         <div className="flex items-center justify-between gap-4 mb-6">
           <div>
             <h1 className="text-xl font-semibold text-slate-900">Your websites</h1>

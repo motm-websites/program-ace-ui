@@ -24,7 +24,7 @@ export default function PseoAgentConnections() {
   return (
     <PseoAgentLayout project={project} activeTab="publishing">
       <main className="app-main animate-page-in">
-        <div className="max-w-xl mx-auto space-y-4">
+        <div className="max-w-2xl mx-auto space-y-5">
           <PageHeader
             backTo={`/projects/${projectId}`}
             icon={Rocket}

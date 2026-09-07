@@ -127,7 +127,7 @@ export default function PseoAgentAddPages() {
     return (
       <PseoAgentLayout>
         <main className="app-main animate-page-in">
-          <div className="max-w-xl mx-auto">
+          <div className="max-w-2xl mx-auto">
             <p className="text-sm text-red-600">{loadError}</p>
             <Link to="/" className="inline-flex items-center gap-1.5 text-sm text-indigo-600 hover:text-indigo-700 mt-3">
               <ArrowLeft className="w-4 h-4" /> Back to dashboard
@@ -141,7 +141,7 @@ export default function PseoAgentAddPages() {
   return (
     <PseoAgentLayout project={project} activeTab="activity" showNewLink={false}>
       <main className="app-main animate-page-in">
-        <div className="max-w-xl mx-auto">
+        <div className="max-w-2xl mx-auto">
           <Link
             to={`/projects/${projectId}`}
             className="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 mb-4"

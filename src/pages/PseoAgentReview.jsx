@@ -265,7 +265,7 @@ export default function PseoAgentReview() {
     return (
       <PseoAgentLayout>
         <main className="app-main animate-page-in">
-          <div className="max-w-2xl mx-auto">
+          <div className="max-w-3xl mx-auto">
             <Card padding="lg">
               <p className="text-sm text-red-600">{loadError}</p>
             </Card>
@@ -279,7 +279,7 @@ export default function PseoAgentReview() {
     return (
       <PseoAgentLayout>
         <main className="app-main animate-page-in">
-          <div className="max-w-2xl mx-auto space-y-4">
+          <div className="max-w-3xl mx-auto space-y-5">
             <Skeleton className="h-8 w-40" />
             <Skeleton className="h-64 w-full" />
           </div>
@@ -293,7 +293,7 @@ export default function PseoAgentReview() {
   return (
     <PseoAgentLayout>
       <main className="app-main animate-page-in">
-        <div className="max-w-2xl mx-auto space-y-5">
+        <div className="max-w-3xl mx-auto space-y-6">
           <Card padding="lg">
             <h1 className="text-xl font-semibold text-slate-900 mb-1">Review Keywords</h1>
             {companyName && <p className="text-sm text-slate-500 mb-1">{companyName}</p>}
