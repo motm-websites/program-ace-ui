@@ -240,7 +240,7 @@ export default function PseoAgentSetup() {
 
   return (
     <PseoAgentLayout showNewLink={false}>
-      <main className="px-4 py-8">
+      <main className="app-main animate-page-in">
         <div className="max-w-xl mx-auto">
           <Link to="/" className="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 mb-4">
             <ArrowLeft className="w-4 h-4" /> Back to dashboard
@@ -324,8 +324,8 @@ export default function PseoAgentSetup() {
                       onClick={() => handleSelectAiProvider(p.id)}
                       className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors disabled:opacity-50 ${
                         aiProvider === p.id
-                          ? 'bg-indigo-600 border-indigo-600 text-white'
-                          : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+                          ? 'app-chip-on'
+                          : 'app-chip-off'
                       }`}
                     >
                       {p.label}
@@ -372,8 +372,8 @@ export default function PseoAgentSetup() {
                       onClick={() => handleSelectMethod(m.value)}
                       className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors disabled:opacity-50 ${
                         publishMethod === m.value
-                          ? 'bg-indigo-600 border-indigo-600 text-white'
-                          : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+                          ? 'app-chip-on'
+                          : 'app-chip-off'
                       }`}
                     >
                       {m.label}

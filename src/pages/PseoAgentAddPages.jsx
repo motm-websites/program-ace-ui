@@ -126,7 +126,7 @@ export default function PseoAgentAddPages() {
   if (loadError) {
     return (
       <PseoAgentLayout>
-        <main className="px-4 py-8">
+        <main className="app-main animate-page-in">
           <div className="max-w-xl mx-auto">
             <p className="text-sm text-red-600">{loadError}</p>
             <Link to="/" className="inline-flex items-center gap-1.5 text-sm text-indigo-600 hover:text-indigo-700 mt-3">
@@ -140,7 +140,7 @@ export default function PseoAgentAddPages() {
 
   return (
     <PseoAgentLayout project={project} activeTab="activity" showNewLink={false}>
-      <main className="px-4 py-8">
+      <main className="app-main animate-page-in">
         <div className="max-w-xl mx-auto">
           <Link
             to={`/projects/${projectId}`}
@@ -193,8 +193,8 @@ export default function PseoAgentAddPages() {
                           onClick={() => handleSelectAiProvider(p.id)}
                           className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors disabled:opacity-50 ${
                             aiProvider === p.id
-                              ? 'bg-indigo-600 border-indigo-600 text-white'
-                              : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+                              ? 'app-chip-on'
+                              : 'app-chip-off'
                           }`}
                         >
                           {p.label}

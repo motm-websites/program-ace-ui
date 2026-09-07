@@ -51,7 +51,7 @@ export default function PseoAgentPublishedPages() {
 
   return (
     <PseoAgentLayout project={project} activeTab="published">
-      <main className="px-4 py-8">
+      <main className="app-main animate-page-in">
         <div className="max-w-4xl mx-auto space-y-4">
           <PageHeader
             backTo={`/projects/${projectId}`}

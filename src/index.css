@@ -68,3 +68,56 @@
     background: transparent;
   }
 }
+
+/* --- Cross-screen redesign utilities (presentation only) --------------- */
+@layer utilities {
+  @keyframes app-page-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  .animate-page-in {
+    animation: app-page-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* Standard page gutters/width rhythm shared by every screen. */
+  .app-main {
+    padding: 2rem 1rem 3rem;
+  }
+  @media (min-width: 640px) {
+    .app-main {
+      padding: 2.5rem 1.5rem 3.5rem;
+    }
+  }
+  @media (min-width: 1024px) {
+    .app-main {
+      padding: 2.5rem 2rem 4rem;
+    }
+  }
+
+  /* Selectable option chips (publishing method, AI provider, page count). */
+  .app-chip {
+    @apply inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .app-chip-off {
+    @apply bg-white border-slate-300 text-slate-700 hover:bg-slate-50 hover:border-slate-400 hover:-translate-y-px;
+  }
+  .app-chip-on {
+    @apply bg-primary border-primary text-white shadow-sm shadow-indigo-600/25;
+  }
+
+  /* Table heading rhythm shared by the published-pages and run tables. */
+  .app-th {
+    @apply px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500;
+  }
+
+  /* Section label used above grouped form blocks. */
+  .app-section-label {
+    @apply text-[11px] font-semibold uppercase tracking-wider text-slate-400;
+  }
+}

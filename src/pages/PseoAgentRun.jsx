@@ -759,7 +759,7 @@ export default function PseoAgentRun() {
   if (loadError && !data) {
     return (
       <PseoAgentLayout>
-        <main className="px-4 py-8">
+        <main className="app-main animate-page-in">
           <div className="max-w-3xl mx-auto">
             <Card padding="lg">
               <p className="text-sm text-red-600">{loadError}</p>
@@ -773,7 +773,7 @@ export default function PseoAgentRun() {
   if (!data) {
     return (
       <PseoAgentLayout>
-        <main className="px-4 py-8">
+        <main className="app-main animate-page-in">
           <div className="max-w-3xl mx-auto space-y-4">
             <Skeleton className="h-8 w-40" />
             <Skeleton className="h-40 w-full" />
@@ -856,7 +856,7 @@ export default function PseoAgentRun() {
 
   return (
     <PseoAgentLayout project={layoutProject} activeTab="activity">
-      <main className="px-4 py-8">
+      <main className="app-main animate-page-in">
         <div className="max-w-3xl mx-auto space-y-5">
           {warnings.length > 0 && !warningsDismissed && (
             <Card className="border-amber-200 bg-amber-50">

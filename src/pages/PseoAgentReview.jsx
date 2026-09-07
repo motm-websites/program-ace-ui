@@ -264,7 +264,7 @@ export default function PseoAgentReview() {
   if (loadError && !entries) {
     return (
       <PseoAgentLayout>
-        <main className="px-4 py-8">
+        <main className="app-main animate-page-in">
           <div className="max-w-2xl mx-auto">
             <Card padding="lg">
               <p className="text-sm text-red-600">{loadError}</p>
@@ -278,7 +278,7 @@ export default function PseoAgentReview() {
   if (!entries) {
     return (
       <PseoAgentLayout>
-        <main className="px-4 py-8">
+        <main className="app-main animate-page-in">
           <div className="max-w-2xl mx-auto space-y-4">
             <Skeleton className="h-8 w-40" />
             <Skeleton className="h-64 w-full" />
@@ -292,7 +292,7 @@ export default function PseoAgentReview() {
 
   return (
     <PseoAgentLayout>
-      <main className="px-4 py-8">
+      <main className="app-main animate-page-in">
         <div className="max-w-2xl mx-auto space-y-5">
           <Card padding="lg">
             <h1 className="text-xl font-semibold text-slate-900 mb-1">Review Keywords</h1>
