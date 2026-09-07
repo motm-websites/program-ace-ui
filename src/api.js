@@ -1,0 +1,370 @@
+import { supabase } from './supabaseClient.js';
+
+// Absolute base URL for the existing Express backend — blank in local dev
+// (Vite's own /api proxy, vite.config.js, handles it) or when this frontend
+// is deployed on the same origin as the backend; set via VITE_API_BASE_URL
+// when deployed to a different origin (see .env.example). This is the one
+// difference from the old client/src/api.js's fetch calls (which assumed
+// same-origin/proxy always) — everything else in this file is a direct,
+// unmodified reuse of the existing backend contract.
+const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
+
+// Every request needs the current Supabase session's access token —
+// req.user on the backend is derived entirely from this header (see
+// server/lib/auth.js). Re-read on every call rather than cached, since
+// Supabase's client refreshes the token in the background and a stale one
+// would just 401.
+async function authHeaders() {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+// { id, company_name, live_url, ... } per project — used here only to
+// resolve a project's display name (PseoAgentConnections.jsx); the
+// dashboard/project-card UI that made heavier use of this response shape
+// lives in the old Landing Page Builder client, not here.
+export async function fetchProjects() {
+  const res = await fetch(`${API_BASE}/api/projects`, { headers: await authHeaders() });
+  if (!res.ok) throw new Error('Failed to load projects');
+  return res.json();
+}
+
+// The full "keyword -> live page" pipeline (server/pseo/pseoRoutes.js's
+// POST /api/pseo/publish) — reuses saved generated_content when present
+// (fast) or generates it fresh (2-4 minutes); the caller can't tell which in
+// advance. Also what the "Retry Page" action calls for a failed entry.
+// Returns { ok, liveUrl, commitSha, routePath, usedSavedContent }.
+export async function publishPseoEntry(projectId, entryId) {
+  const res = await fetch(`${API_BASE}/api/pseo/publish`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ projectId, entryId }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to publish page');
+  return data;
+}
+
+// Safe (never-secret) connection status for EVERY publishing target
+// connected to a project — an array, since a project can hold both a
+// 'github' SOURCE connection and a separate 'vercel'/'vps'/'wordpress'
+// DEPLOYMENT connection at once. Empty array if none are connected yet.
+export async function fetchPublishTargets(projectId) {
+  const res = await fetch(`${API_BASE}/api/pseo/publish-targets/${projectId}`, { headers: await authHeaders() });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to load publishing connections');
+  return data;
+}
+
+// Connects (or replaces) a project's publishing target for any supported
+// method (github/vercel/vps/wordpress) — verifies before saving; the
+// credential is never returned back to any client once saved.
+export async function savePublishTarget({ projectId, method, config, token }) {
+  const res = await fetch(`${API_BASE}/api/pseo/publish-targets`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ projectId, method, config, token }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to connect');
+  return data;
+}
+
+export async function deletePublishTarget(id) {
+  const res = await fetch(`${API_BASE}/api/pseo/publish-targets/${id}`, { method: 'DELETE', headers: await authHeaders() });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to disconnect');
+  return data;
+}
+
+// The AI provider/model registry the setup screen's selector renders from —
+// server/lib/aiProvider.js's AI_MODELS, never hardcoded here. `keyConfigured`
+// is a real backend fact (whether that provider's API key env var is set),
+// not a guess about remaining credits.
+export async function fetchAiConfig() {
+  const res = await fetch(`${API_BASE}/api/pseo/ai-config`, { headers: await authHeaders() });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to load AI provider options');
+  return data;
+}
+
+// Changes an existing project's AI provider/model after creation (e.g.
+// switching back to Claude once Anthropic credits are restored). Takes
+// effect on the next generation call for this project — nothing to
+// re-trigger.
+export async function updateProjectAiConfig(projectId, { aiProvider, aiModel }) {
+  const res = await fetch(`${API_BASE}/api/pseo/projects/${projectId}/ai-config`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ aiProvider, aiModel }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to update AI provider');
+  return data;
+}
+
+// THE single "Analyze" action: verifies the connection, creates the
+// external project, saves the encrypted publishing (source) target,
+// optionally connects a SEPARATE hosting/deployment target
+// (deploymentMethod: 'vercel'|'vps'|'wordpress' — collected in the same
+// setup step, not a later screen, only supported when method='github'), and
+// plans an initial batch of CANDIDATE keywords — either from `keywordInput`
+// (optional free text, e.g. "lead generation for manufacturing in Pune") if
+// given, or the existing automatic site+gap-analysis discovery if not.
+// Does NOT start generation/publishing — nothing does until the caller
+// reviews the returned candidates and calls finalizeKeywordsPseo() below
+// (the mandatory keyword-review gate). Returns { project, publishTarget,
+// deploymentTarget, plan, entries, inputAnalysis, warnings }; the caller
+// navigates to the review screen seeded with `entries`.
+export async function analyzeAndRunPseo({
+  websiteUrl,
+  companyName,
+  method,
+  config,
+  token,
+  pagesToGenerate,
+  deploymentMethod,
+  deploymentConfig,
+  deploymentToken,
+  keywordInput,
+  aiProvider,
+  aiModel,
+  resourcePageUrl,
+}) {
+  const res = await fetch(`${API_BASE}/api/pseo/analyze-and-run`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({
+      websiteUrl,
+      companyName: companyName || undefined,
+      method,
+      config,
+      token,
+      pagesToGenerate,
+      deploymentMethod: deploymentMethod || undefined,
+      deploymentConfig: deploymentMethod ? deploymentConfig : undefined,
+      deploymentToken: deploymentMethod ? deploymentToken : undefined,
+      keywordInput: keywordInput || undefined,
+      aiProvider: aiProvider || undefined,
+      aiModel: aiModel || undefined,
+      // Resource-Based CTA feature, Phase 1 (optional — crawled once at
+      // setup time server-side, see pseoRoutes.js's POST /analyze-and-run).
+      // No CTA generation happens from this yet.
+      resourcePageUrl: resourcePageUrl || undefined,
+    }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to start');
+  return data;
+}
+
+// All plans (+ their entries) for a project — the existing, unchanged
+// GET /plans/:projectId route (server/pseo/pseoRoutes.js, shared with the
+// older manual Content Plan flow). Used by PseoAgentReview.jsx as a
+// refresh-safe fallback when it wasn't reached via router state (e.g. the
+// user reloaded the review page) — the just-planned candidates are already
+// real, persisted rows (generation_status='idle'), so they're always
+// recoverable this way even without the in-memory navigation state.
+export async function fetchPseoPlans(projectId) {
+  const res = await fetch(`${API_BASE}/api/pseo/plans/${projectId}`, { headers: await authHeaders() });
+  if (!res.ok) throw new Error('Failed to load content plan');
+  return res.json();
+}
+
+// "Add Pages to Existing Project" (pages/PseoAgentAddPages.jsx): plans a new
+// batch of CANDIDATE keywords for a project that already exists — the same
+// POST /plans route the older manual Content Plan flow already used,
+// extended (server/pseo/pseoRoutes.js) to accept an optional keywordInput
+// (skips automatic gap-analysis discovery in favor of analyzing the given
+// input, same as analyzeAndRunPseo's own keywordInput) and pagesToGenerate.
+// Does NOT create a project, does NOT touch publishing configuration, and
+// does NOT start generation — same mandatory-review-gate contract as
+// analyzeAndRunPseo: the caller navigates to /projects/:id/review with the
+// returned { plan, entries } before anything is generated or published.
+export async function planNextPseoBatch({ projectId, keywordInput, pagesToGenerate }) {
+  const res = await fetch(`${API_BASE}/api/pseo/plans`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({
+      projectId,
+      keywordInput: keywordInput || undefined,
+      pagesToGenerate,
+    }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to plan new pages');
+  return data;
+}
+
+// Every page a publish actually completed for, across all of a project's
+// plans — the existing GET /published-pages/:projectId route (extended,
+// server/pseo/pseoRoutes.js, to filter on generation_status rather than the
+// coarser status column so a 'committed'-but-unconfirmed page is included
+// too, not silently dropped). Returns { pages, total }; each page's liveUrl
+// is exactly what the backend has stored from its own live verification —
+// never derived here.
+export async function fetchPublishedPages(projectId) {
+  const res = await fetch(`${API_BASE}/api/pseo/published-pages/${projectId}`, { headers: await authHeaders() });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to load published pages');
+  return data;
+}
+
+// Edits one candidate keyword's editable fields (keyword/topic/page_type)
+// during the mandatory keyword-review stage — the existing, unchanged
+// PATCH /entries/:id route (server/pseo/pseoRoutes.js, shared with the
+// older manual Content Plan flow).
+export async function updatePseoEntry(id, fields) {
+  const res = await fetch(`${API_BASE}/api/pseo/entries/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify(fields),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to update keyword');
+  return data;
+}
+
+// Adds ONE manually-typed candidate keyword during the mandatory
+// keyword-review stage (the review screen's "+ Add Keyword") — no Claude
+// call, a plain insert. Returns the new entry row.
+export async function addPseoEntry({ projectId, planId, keyword, topic }) {
+  const res = await fetch(`${API_BASE}/api/pseo/entries`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ projectId, planId, keyword, topic: topic || undefined }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to add keyword');
+  return data;
+}
+
+// Removes a candidate keyword during the mandatory keyword-review stage
+// (the review screen's "Remove"). Only allowed while the entry hasn't
+// started generating/publishing yet.
+export async function removePseoEntry(entryId) {
+  const res = await fetch(`${API_BASE}/api/pseo/entries/${entryId}`, { method: 'DELETE', headers: await authHeaders() });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to remove keyword');
+  return data;
+}
+
+// THE mandatory keyword-review gate's finish line — the ONLY thing that
+// actually starts page generation/publishing. `entryIds` is the user's
+// final, explicit selection after reviewing/editing/adding/removing
+// candidates; every candidate belonging to the plan that isn't in this list
+// is discarded. Fire-and-forget, same shape as the old analyze-and-run
+// auto-start — the caller navigates to the run/progress view
+// (/projects/:id) and polls fetchAutoRunStatus() below. Returns
+// { started, kept, discarded } or throws.
+export async function finalizeKeywordsPseo({ projectId, planId, entryIds }) {
+  const res = await fetch(`${API_BASE}/api/pseo/finalize-keywords`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ projectId, planId, entryIds }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to finalize keywords');
+  return data;
+}
+
+// Loads one entry's already-generated content for editing (server/pseo/
+// pseoRoutes.js's GET /entry-content/:entryId). 400s if the entry hasn't
+// been published/generated yet.
+export async function fetchEntryContent(entryId) {
+  const res = await fetch(`${API_BASE}/api/pseo/entry-content/${entryId}`, { headers: await authHeaders() });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to load page content');
+  return data;
+}
+
+// Saves an edited content object back onto the entry — a plain draft save,
+// never auto-publishes. Returns { ok, content }.
+export async function saveEntryContent(entryId, content) {
+  const res = await fetch(`${API_BASE}/api/pseo/entry-content/${entryId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ content }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to save changes');
+  return data;
+}
+
+// Regenerates ONE piece of already-written content (sectionId: "answerFirst",
+// "cta", "section:<index>", or "faq:<index>") via one AI call. Returns the
+// FULL, already-merged content object under `content` — replace local state
+// with it wholesale rather than splicing the piece back in by hand.
+export async function regenerateEntrySection({ entryId, sectionId, instruction }) {
+  const res = await fetch(`${API_BASE}/api/pseo/regenerate-section`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ entryId, sectionId, instruction }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to regenerate');
+  return data;
+}
+
+// Deletes a project and everything under it (server/routes/projects.js).
+export async function deleteProject(projectId) {
+  const res = await fetch(`${API_BASE}/api/projects/${projectId}`, { method: 'DELETE', headers: await authHeaders() });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to delete project');
+  return data;
+}
+
+// Polled by pages/PseoAgentRun.jsx to drive the sequential-progress UI.
+// Returns { project, publishTarget, plan, entries, running }.
+export async function fetchAutoRunStatus(projectId) {
+  const res = await fetch(`${API_BASE}/api/pseo/auto-run-status/${projectId}`, { headers: await authHeaders() });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to load progress');
+  return data;
+}
+
+// Requests a cooperative stop of whatever's currently running for this
+// project — a tracked sequential run, or a single ad-hoc publish/rerender
+// call (server/pseo/pseoRoutes.js's POST /stop-run). Returns immediately;
+// the actual 'stopped' status lands on the next poll (fetchAutoRunStatus)
+// once the in-flight work reaches its next cooperative checkpoint.
+export async function stopPseoRun(projectId) {
+  const res = await fetch(`${API_BASE}/api/pseo/stop-run`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ projectId }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to stop');
+  return data;
+}
+
+// Continues a sequential run that was INTERRUPTED (most commonly a server
+// restart mid-run — a single page's own failure never stops a run, so this
+// is only ever needed after the whole process was interrupted). Never
+// regenerates a page that already reached 'live', and reuses already-saved
+// content for one that only failed at the publish step
+// (server/pseo/autoRunner.js's resumeAutoRun()). Fire-and-forget, same shape
+// as the run started by analyzeAndRunPseo() — the caller keeps polling
+// fetchAutoRunStatus() as before. Returns { started: true } or throws.
+export async function resumeAutoRunPseo(projectId) {
+  const res = await fetch(`${API_BASE}/api/pseo/resume-run`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify({ projectId }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Failed to resume the run');
+  return data;
+}
+
+// The OPTIONAL preview action — renders an entry's already-generated content
+// as a self-contained HTML document. Never generates or publishes anything;
+// 400s with a clear message if the page hasn't been generated yet.
+export async function fetchPseoPreview(entryId) {
+  const res = await fetch(`${API_BASE}/api/pseo/preview/${entryId}`, { headers: await authHeaders() });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Preview is not available yet');
+  return data;
+}
