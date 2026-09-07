@@ -265,10 +265,11 @@ export default function PublishTargetsSection({ projectId }) {
           <div className="border-t border-slate-100" />
 
           <div>
-            <div className="flex items-center gap-2 mb-2">
-              <Rocket className="w-3.5 h-3.5 text-slate-500" />
-              <h3 className="text-[13px] font-semibold uppercase tracking-wide text-slate-500">Deployment</h3>
+            <div className="flex items-center gap-2 mb-3">
+              <Rocket className="w-3.5 h-3.5 text-slate-400" />
+              <h3 className="app-section-label">Deployment</h3>
             </div>
+
             {deploymentTarget ? (
               <ConnectedRow {...connectedRowProps(deploymentTarget)} />
             ) : (
