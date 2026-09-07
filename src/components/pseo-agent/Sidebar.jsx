@@ -33,7 +33,7 @@ function SidebarLink({ to, icon: Icon, label, active, collapsed, onClick }) {
       to={to}
       onClick={onClick}
       title={collapsed ? label : undefined}
-      className={`group relative flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+      className={`group relative flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors ${
         collapsed ? 'justify-center px-0' : ''
       } ${active ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground hover:bg-sidebar-border hover:text-sidebar-accent-foreground'}`}
     >
@@ -56,7 +56,7 @@ export default function Sidebar({ project, activeTab, collapsed, onToggleCollaps
       {mobileOpen && <div className="fixed inset-0 bg-slate-950/50 z-30 sm:hidden" onClick={onCloseMobile} />}
 
       <aside
-        className={`fixed sm:static inset-y-0 left-0 z-40 bg-sidebar flex flex-col shrink-0 transition-[width,transform] duration-200 ${
+        className={`fixed sm:static inset-y-0 left-0 z-40 bg-sidebar flex flex-col shrink-0 border-r border-sidebar-border transition-[width,transform] duration-200 ${
           collapsed ? 'sm:w-16' : 'sm:w-60'
         } w-60 ${mobileOpen ? 'translate-x-0' : '-translate-x-full'} sm:translate-x-0`}
       >
@@ -74,7 +74,7 @@ export default function Sidebar({ project, activeTab, collapsed, onToggleCollaps
           </Link>
         </div>
 
-        <nav className="flex-1 px-2 py-4 space-y-1 overflow-y-auto">
+        <nav className="scrollbar-slim flex-1 space-y-1 overflow-y-auto px-2.5 py-4">
           <SidebarLink to="/" icon={LayoutDashboard} label="Dashboard" active={dashboardActive} collapsed={collapsed} onClick={onCloseMobile} />
 
           {project && (
