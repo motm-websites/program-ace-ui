@@ -62,17 +62,21 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-slate-50 to-indigo-50/40 px-4">
-      <div className="w-full max-w-sm">
-        <div className="flex items-center justify-center gap-2 mb-8">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center">
-            <Bot className="w-4 h-4 text-white" />
+    <div className="relative min-h-screen flex items-center justify-center bg-slate-50 px-4 py-12">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(60rem_40rem_at_50%_-10%,rgba(99,102,241,0.14),transparent_70%)]"
+      />
+      <div className="relative w-full max-w-[400px]">
+        <div className="flex items-center justify-center gap-2.5 mb-8">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center shadow-sm shadow-indigo-600/30">
+            <Bot className="w-[18px] h-[18px] text-white" />
           </div>
-          <span className="text-lg font-semibold text-slate-900">PSEO Agent</span>
+          <span className="text-lg font-semibold tracking-tight text-slate-900">PSEO Agent</span>
         </div>
 
         <Card padding="lg">
-          <h1 className="text-xl font-semibold text-slate-900 mb-1">
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900 mb-1.5">
             {isSignUp ? 'Create your account' : 'Welcome back'}
           </h1>
           <p className="text-sm text-slate-500 mb-6">
@@ -82,7 +86,7 @@ export default function Login() {
           <button
             type="button"
             onClick={handleGoogle}
-            className="w-full flex items-center justify-center gap-2 border border-slate-300 rounded-lg py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+            className="w-full flex items-center justify-center gap-2.5 border border-slate-300 rounded-lg h-10 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 hover:border-slate-400"
           >
             <svg className="w-4 h-4" viewBox="0 0 24 24">
               <path
@@ -117,7 +121,7 @@ export default function Login() {
                 placeholder="Your name (optional)"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="w-full rounded-lg border-slate-300 text-sm placeholder:text-slate-400 focus:border-indigo-500 focus:ring-indigo-500"
+                className="w-full h-10 rounded-lg border-slate-300 bg-white text-sm shadow-sm placeholder:text-slate-400 transition-colors hover:border-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/25"
               />
             )}
             <input
@@ -126,7 +130,7 @@ export default function Login() {
               placeholder="Email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border-slate-300 text-sm placeholder:text-slate-400 focus:border-indigo-500 focus:ring-indigo-500"
+              className="w-full h-10 rounded-lg border-slate-300 bg-white text-sm shadow-sm placeholder:text-slate-400 transition-colors hover:border-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/25"
             />
             <input
               type="password"
@@ -135,11 +139,15 @@ export default function Login() {
               placeholder="Password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border-slate-300 text-sm placeholder:text-slate-400 focus:border-indigo-500 focus:ring-indigo-500"
+              className="w-full h-10 rounded-lg border-slate-300 bg-white text-sm shadow-sm placeholder:text-slate-400 transition-colors hover:border-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/25"
             />
-            {error && <p className="text-sm text-red-600">{error}</p>}
-            {message && <p className="text-sm text-emerald-600">{message}</p>}
-            <Button type="submit" loading={loading} fullWidth>
+            {error && (
+              <p className="rounded-lg bg-danger-soft px-3 py-2 text-[13px] text-red-700 ring-1 ring-inset ring-red-600/10">{error}</p>
+            )}
+            {message && (
+              <p className="rounded-lg bg-success-soft px-3 py-2 text-[13px] text-emerald-700 ring-1 ring-inset ring-emerald-600/10">{message}</p>
+            )}
+            <Button type="submit" size="lg" loading={loading} fullWidth>
               {isSignUp ? 'Sign up' : 'Sign in'}
             </Button>
           </form>
@@ -153,7 +161,7 @@ export default function Login() {
                 setError('');
                 setMessage('');
               }}
-              className="text-indigo-600 font-medium hover:underline"
+              className="text-primary font-medium hover:underline"
             >
               {isSignUp ? 'Sign in' : 'Sign up'}
             </button>
