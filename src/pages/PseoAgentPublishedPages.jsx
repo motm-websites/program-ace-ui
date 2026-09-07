@@ -89,11 +89,11 @@ export default function PseoAgentPublishedPages() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-slate-100 text-left text-xs font-medium text-slate-500">
-                      <th className="px-4 py-3">Page</th>
-                      <th className="px-4 py-3">Keyword</th>
-                      <th className="px-4 py-3">Published</th>
-                      <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3 text-right">Live page</th>
+                      <th className="app-th">Page</th>
+                      <th className="app-th">Keyword</th>
+                      <th className="app-th">Published</th>
+                      <th className="app-th">Status</th>
+                      <th className="app-th text-right">Live page</th>
                     </tr>
                   </thead>
                   <tbody>

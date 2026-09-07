@@ -191,7 +191,7 @@ export default function PseoAgentAddPages() {
                           type="button"
                           disabled={submitting}
                           onClick={() => handleSelectAiProvider(p.id)}
-                          className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors disabled:opacity-50 ${
+                          className={`app-chip ${
                             aiProvider === p.id
                               ? 'app-chip-on'
                               : 'app-chip-off'
